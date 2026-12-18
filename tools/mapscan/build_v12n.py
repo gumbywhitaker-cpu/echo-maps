@@ -43,6 +43,20 @@ for k, (f, wt, v) in enumerate(top):
         if g == 1: cat = bytes(x).decode(errors='replace'); break
     if cat in REMOVE: kill.add(k); removed[cat] = removed.get(cat, 0) + 1
 log.append('removed old Wild West town pieces: ' + ', '.join(f'{c} {n}' for c, n in sorted(removed.items())))
+# ---------------- 1b. flatten the bare mounds the old saloon, bar and sheriff stood on (Nick, 18 Dec: "Flatten them")
+# cells more than 19.5 m high in the box north of the square, grown by ~5 m, are refilled from the ground around them
+bx0, bx1, bz0, bz1 = -1300.0, -1140.0, 180.0, 290.0
+i0, i1 = int((bz0 + S/2)/cs), int((bz1 + S/2)/cs) + 1; j0, j1 = int((bx0 + S/2)/cs), int((bx1 + S/2)/cs) + 1
+sub = H[i0:i1, j0:j1].copy(); m = sub > 19.5
+for _ in range(3):
+    g = m.copy(); g[1:] |= m[:-1]; g[:-1] |= m[1:]; g[:, 1:] |= m[:, :-1]; g[:, :-1] |= m[:, 1:]; m = g
+m[0, :] = m[-1, :] = m[:, 0] = m[:, -1] = False
+mound_peak = float(sub[m].max()); f = sub.copy(); f[m] = np.median(sub[~m])
+for _ in range(3000):
+    avg = (np.roll(f, 1, 0) + np.roll(f, -1, 0) + np.roll(f, 1, 1) + np.roll(f, -1, 1)) / 4
+    f[m] = avg[m]
+H[i0:i1, j0:j1] = f
+log.append(f'mounds north of the square: {int(m.sum())} height cells ({m.sum()*cs*cs:.0f} m2, highest {mound_peak:.1f} m) refilled to the ground around them, now {f[m].min():.1f}..{f[m].max():.1f} m')
 # ---------------- 2. new buildings: Rust's own roadside monuments (ids checked against the prefab list and the live map)
 names = set(re.findall(r'\|(assets/[^|]+\.prefab)\|', open(NAMES).read()))
 M = 'assets/bundled/prefabs/autospawn/monument/roadside/'
