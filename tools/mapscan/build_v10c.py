@@ -1,0 +1,132 @@
+"""Cayleon v10 -> v10c TEST copy (never live). Every change is logged to <DST>.changes.json so it can be undone.
+ A. Villa trims: each test_cliff_1 sliver in both villa copies becomes a black_cube of the estimated same size
+    (test_cliff_1 read as ~24 m wide x 15 m tall with a centred pivot, from the villa's own window frames;
+    thickness 0.05 m). Size and colour are a GUESS.
+ B. Villa ground: terrain raised, never lowered, to 0.3 m under the lowest foundation/floor over each spot,
+    with a 6 m smooth edge; the pool box in Raven's villa is left alone. A GUESS: the pack's terrain file is missing.
+ C. Villa pool plants are set onto the pool floor.
+ D. Beach club: ground lowered where it pokes through the club's floor.
+ E. Cabin village: the room left floating ~30 m up at (502, 44, 682) is removed (134 pieces, the 2 plant
+    pieces under it and its 7 RustEdit entities); the monument records are renumbered to match.
+Everything else (Outpost overlay, all other prefabs, RustEdit entities, paths, other layers) is byte-identical."""
+import sys,os,json,math,struct,time,numpy as np
+from scipy import ndimage
+HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE); import rmap
+SRC,DST=sys.argv[1:3]
+NAMES={int(k):v for k,v in json.load(open(os.path.join(HERE,'allnames.json'))).items()}
+base=lambda i: NAMES.get(i,'').rsplit('/',1)[-1]
+TEST_CLIFF,BLACK_CUBE=2397519126,504351302; PLANTS={1754472703,1972776055}
+FX,FY,THICK=24.0,15.0,0.05
+VILLAS=['Monument|130032|v10_villa_clean.asset','Monument|131983|v10_villa_clean.asset']
+POOL=(VILLAS[0],189.4,196.1,2139.1,2146.0)
+CLUB='Monument|133934|BeachClub_v10.asset'
+def wv(v):
+    o=bytearray()
+    while True:
+        c=v&0x7f; v>>=7
+        if v: o.append(c|0x80)
+        else: o.append(c); return bytes(o)
+def fld(f,b): return wv((f<<3)|2)+wv(len(b))+b
+def fvec(f,v): return fld(f,b''.join(wv((k<<3)|5)+struct.pack('<f',float(x)) for k,x in zip((1,2,3),v)))
+def enc_prefab(p): return fld(1,p['category'].encode())+wv(2<<3)+wv(p['id'])+fvec(3,p['pos'])+fvec(4,p['rot'])+fvec(5,p['scale'])
+ver,ts,d=rmap.load(SRC); M=rmap.parse(d)
+top=[(f,wt,bytes(v) if wt==2 else v) for f,wt,v in rmap.fields(d)]
+pidx=[k for k,(f,_,_) in enumerate(top) if f==3]; assert len(pidx)==len(M['prefabs'])
+midx={}
+for k,(f,wt,v) in enumerate(top):
+    if f==2:
+        for g,_,x in rmap.fields(v):
+            if g==1: midx[bytes(x).decode()]=k
+LAY={n:np.frombuffer(bytes(m['data']),'<u2').reshape(4097,4097).astype(np.float64)/32766*1000-500 for m in M['maps'] for n in [m['name']] if n in('terrain','height')}
+T=LAY['terrain'].copy(); T0=LAY['terrain']
+gi=lambda v:(v+2500)/5000*4096; cell=5000/4096
+X,Z=np.meshgrid(np.arange(4097)*cell-2500,np.arange(4097)*cell-2500)  # T[i,j]: i<-z, j<-x
+log={'trims':[],'plants':[],'terrain':[]}; newp={}
+# A
+for k,p in zip(pidx,M['prefabs']):
+    if p['category'] in VILLAS and p['id']==TEST_CLIFF:
+        q=dict(p,id=BLACK_CUBE,scale=(p['scale'][0]*FX,p['scale'][1]*FY,THICK)); newp[k]=q; log['trims'].append({'old':p,'new':q})
+# B
+def footprint_raise(cat,skip_box=None,rad=1.6,clear=0.3,edge=6.0):
+    P=[p for p in M['prefabs'] if p['category']==cat and base(p['id']).startswith(('foundation','floor.'))]
+    lo=min(p['pos'][1] for p in P); P=[p for p in P if p['pos'][1]<=lo+1.6]
+    tgt=np.full(T.shape,np.nan)
+    for p in P:
+        x,y,z=p['pos']; j0,j1=int(gi(x-rad)),int(gi(x+rad))+1; i0,i1=int(gi(z-rad)),int(gi(z+rad))+1
+        sub=tgt[i0:i1+1,j0:j1+1]; m=(X[i0:i1+1,j0:j1+1]-x)**2+(Z[i0:i1+1,j0:j1+1]-z)**2<=rad*rad
+        sub[m]=np.fmin(sub[m],y-clear)
+    fp=~np.isnan(tgt)
+    if skip_box:
+        _,x0,x1,z0,z1=skip_box; box=(X>=x0)&(X<=x1)&(Z>=z0)&(Z<=z1); fp&=~box
+    dist,(ii,jj)=ndimage.distance_transform_edt(~fp,return_indices=True); dist*=cell
+    near=tgt[ii,jj]; w=np.clip(1-dist/edge,0,1); w=w*w*(3-2*w)
+    lift=np.where(np.isnan(near),0,np.maximum(0,near-T0))*w
+    if skip_box: lift[box]=0
+    before=(T0[fp]<tgt[fp]-0.01).sum()
+    np.maximum(T,T0+lift,out=T)
+    log['terrain'].append({'what':'raise under '+cat,'cells_raised':int((lift>0.01).sum()),'gap_cells_before':int(before),'max_raise_m':round(float(lift.max()),2)})
+for v in VILLAS: footprint_raise(v,POOL if v==POOL[0] else None)
+# C
+th=lambda x,z:T[int(round(gi(z))),int(round(gi(x)))]
+for k,p in zip(pidx,M['prefabs']):
+    if p['category'] in VILLAS and p['id'] in PLANTS:
+        q=dict(newp.get(k,p)); q['pos']=(p['pos'][0],th(p['pos'][0],p['pos'][2])+0.05,p['pos'][2]); newp[k]=q; log['plants'].append({'old':p,'new':q})
+# D
+F=[p for p in M['prefabs'] if p['category']==CLUB and ('floor' in base(p['id']) or 'walkway_surface' in base(p['id']))]
+n=0
+for p in F:
+    x,y,z=p['pos']; i,j=int(round(gi(z))),int(round(gi(x)))
+    for a in range(i-1,i+2):
+        for b in range(j-1,j+2):
+            if T[a,b]>y-0.2: T[a,b]=y-0.4; n+=1
+log['terrain'].append({'what':'lower under beach club floor','cells_lowered':n})
+# E floating room in the cabin village
+VIL='Monument|67511|v7_clean/v7_village_clean.prefab'
+gone=set(k for k,p in zip(pidx,M['prefabs']) if p['category']==VIL and math.hypot(p['pos'][0]-502,p['pos'][2]-682)<15 and (p['pos'][1]>30 or base(p['id']).startswith('creeping_plants_tank')))
+log['removed_prefabs']=[p for k,p in zip(pidx,M['prefabs']) if k in gone]
+old2new={}; n_new=0
+for n_old,k in enumerate(pidx):
+    if k not in gone: old2new[n_old]=n_new; n_new+=1
+rk=midx['rustedit']; rv=top[rk][2]
+rfields=[(g,w,bytes(x) if w==2 else x) for g,w,x in rmap.fields(rv)]
+for g,_,x in rmap.fields(rv):
+    if g==2: rdata=bytes(x)
+inner=[(g,w,bytes(x) if w==2 else x) for g,w,x in rmap.fields(rdata)]
+def sub_get(b,key):
+    f=dict((g,bytes(x)) for g,w,x in rmap.fields(b) if w==2); return f.get(1)==key.encode(),f
+newinner=bytearray(); goneE=set()
+for g,w,x in inner:
+    if w==2 and g==4:
+        ok,f=sub_get(x,'entities')
+        if ok:
+            Ent=json.loads(f[2].decode())
+            keep=[]
+            for e in Ent:
+                P=e['Position']
+                if e['Category']==VIL and math.hypot(P['x']-502,P['z']-682)<15 and P['y']>30: goneE.add(e['UniqueId']); log.setdefault('removed_entities',[]).append(e)
+                else: keep.append(e)
+            x=fld(1,b'entities')+fld(2,json.dumps(keep,separators=(',',':')).encode())
+        newinner+=fld(g,x)
+    elif w==2: newinner+=fld(g,x)
+    else: newinner+=wv(g<<3)+wv(x)
+top[rk]=(2,2,fld(1,b'rustedit')+fld(2,bytes(newinner)))
+J=json.loads(bytes([m for m in M['maps'] if m['name']=='monumentrecords'][0]['data']).decode())
+for r in J:
+    r['Prefabs']=[old2new[i] for i in r['Prefabs'] if i in old2new]
+    r['Entities']=[u for u in r.get('Entities',[]) if u not in goneE]
+top[midx['monumentrecords']]=(2,2,fld(1,b'monumentrecords')+fld(2,json.dumps(J,separators=(',',':')).encode()))
+# write layers: apply same change to terrain and height
+delta=T-T0
+def enc(H): return np.clip(np.round((H+500)/1000*32766),0,65535).astype('<u2').tobytes()
+for name in('terrain','height'):
+    H=LAY[name]+delta; top[midx[name]]=(2,2,fld(1,name.encode())+fld(2,enc(H)))
+for k,q in newp.items(): top[k]=(3,2,enc_prefab(q))
+top=[t for k,t in enumerate(top) if k not in gone]
+body=bytearray()
+for f,wt,v in top:
+    if wt==2: body+=fld(f,v)
+    elif wt==0: body+=wv(f<<3)+wv(v)
+    else: body+=wv((f<<3)|wt)+bytes(v)
+open(DST,'wb').write(struct.pack('<I',ver)+struct.pack('<q',int(time.time()*1000))+rmap.lz4net_encode(bytes(body)))
+json.dump(log,open(DST+'.changes.json','w'),indent=1)
+print(json.dumps({k:(len(v) if k!='terrain' else v) for k,v in log.items()}))

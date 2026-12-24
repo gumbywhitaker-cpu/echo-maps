@@ -1,0 +1,18 @@
+layers unchanged: ['water', 'splat', 'alpha', 'biome', 'topology']
+layers changed: ['terrain', 'height', 'monumentrecords', 'rustedit']
+paths unchanged: True | prefabs 30713 -> 30579
+categories with a different count: {'Monument|67511|v7_clean/v7_village_clean.prefab': (2634, 2500)}
+prefabs edited in place: {('v10_villa_clean.asset', 'test_cliff_1.prefab', 'black_cube.prefab'): 226, ('v10_villa_clean.asset', 'underwater_lilly.prefab', 'underwater_lilly.prefab'): 2, ('v10_villa_clean.asset', 'thick_algae.prefab', 'thick_algae.prefab'): 2}
+Outpost overlay identical: True
+RustEdit header and other records unchanged: True
+RustEdit entities 1056 -> 1049 removed: Counter({'chair.invisible.static.prefab': 1, 'beachchair.deployed.prefab': 1, 'beachparasol.deployed.prefab': 1, 'door.hinged.industrial_a_f.prefab': 1, 'piano.deployed.static.prefab': 1, 'foodbox.prefab': 1, 'beachtable.deployed.prefab': 1})
+entities kept unchanged: True
+monument records point at the right pieces: True
+terrain cells changed 1475 max raise 4.27 m, max lower 0.67 m
+  north (Raven villa + club) x 166..211 z 2134..2185
+  south villa x -277..-250 z -792..-747
+other pieces newly buried by the ground fill: 0
+  v10_villa_clea 130032 ground-storey floors 50: before gap>1m 47, ground through floor 0 | after gap>1m 6, ground through floor 0
+  v10_villa_clea 131983 ground-storey floors 50: before gap>1m 50, ground through floor 0 | after gap>1m 1, ground through floor 0
+  BeachClub_v10. 133934 ground-storey floors 18: before gap>1m 0, ground through floor 0 | after gap>1m 0, ground through floor 0
+cabin village pieces above 30 m after: 0
