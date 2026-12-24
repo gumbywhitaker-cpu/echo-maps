@@ -6,6 +6,11 @@
     with a 6 m smooth edge; the pool box in Raven's villa is left alone. A GUESS: the pack's terrain file is missing.
  C. Villa pool plants are set onto the pool floor.
  D. Beach club: ground lowered where it pokes through the club's floor.
+ F. Cliff rocks: a rock is moved down to sit at its type's usual depth only when it is over 6 m higher than that
+    usual depth AND over 4 m above all ground within 8 m (so slope, edge and stacked rocks are left alone).
+ G. Villa roof end caps: every roof slot carried BOTH end-cap models, so caps showed in the middle of the roof
+    (likely the "square" roof ends). Caps are kept only at the two ends of each roof side: the end that already had
+    a single cap keeps it, the far end keeps the opposite cap, middle slots lose both. A reasoned GUESS.
  E. Cabin village: the room left floating ~30 m up at (502, 44, 682) is removed (134 pieces, the 2 plant
     pieces under it and its 7 RustEdit entities); the monument records are renumbered to match.
 Everything else (Outpost overlay, all other prefabs, RustEdit entities, paths, other layers) is byte-identical."""
@@ -80,10 +85,47 @@ for p in F:
         for b in range(j-1,j+2):
             if T[a,b]>y-0.2: T[a,b]=y-0.4; n+=1
 log['terrain'].append({'what':'lower under beach club floor','cells_lowered':n})
+# F clear floating cliff rocks
+import collections
+CL=[(k,p) for k,p in zip(pidx,M['prefabs']) if p['category']=='Decor' and '/cliff' in NAMES.get(p['id'],'')]
+gi2=lambda v:int(round(gi(v)))
+typ=collections.defaultdict(list)
+for k,p in CL: typ[p['id']].append(p['pos'][1]-T[gi2(p['pos'][2]),gi2(p['pos'][0])])
+med={t:float(np.median(v)) for t,v in typ.items()}
+def gmax(x,z,r):
+    i,j=gi2(z),gi2(x); kk=max(1,int(r/cell)); return T[max(0,i-kk):i+kk+1,max(0,j-kk):j+kk+1].max()
+log['cliffs']=[]
+for k,p in CL:
+    x,y,z=p['pos']; g=T[gi2(z),gi2(x)]; s=max(abs(v) for v in p['scale'])
+    if (y-g)-med[p['id']]>6 and y-med[p['id']]-gmax(x,z,8*s)>4:
+        q=dict(newp.get(k,p)); q['pos']=(x,g+med[p['id']],z); newp[k]=q; log['cliffs'].append({'old':p,'new':q})
+# G villa roof end caps
+log['roof_caps_removed']=[]; gone=set()
+for cat in VILLAS:
+    caps=[(k,p) for k,p in zip(pidx,M['prefabs']) if p['category']==cat and base(p['id']) in('roof.wood.top.line.end.left.prefab','roof.wood.top.line.end.right.prefab')]
+    sides=collections.defaultdict(list)
+    for k,p in caps: sides[(round(p['rot'][1])%360,round(p['pos'][1],1))].append((k,p))
+    for key,L in sides.items():
+        yaw=math.radians(key[0]); ax=(math.cos(yaw),-math.sin(yaw))   # ridge runs along the piece's local x
+        t=lambda p: p['pos'][0]*ax[0]+p['pos'][2]*ax[1]
+        rows=collections.defaultdict(list)
+        for k,p in L: rows[round(t(p),1)].append((k,p))
+        ts=sorted(rows)
+        if len(ts)<2: continue
+        a,b=rows[ts[0]],rows[ts[-1]]
+        single=[r for r in (a,b) if len({base(p['id']) for _,p in r})==1]
+        if len(single)!=1: continue
+        keep_single=base(single[0][0][1]['id']); other=[r for r in (a,b) if r is not single[0]][0]
+        opp='roof.wood.top.line.end.right.prefab' if 'left' in keep_single else 'roof.wood.top.line.end.left.prefab'
+        for tt in ts:
+            for k,p in rows[tt]:
+                n=base(p['id']); end_single=rows[tt] is single[0]; end_other=rows[tt] is other
+                if (end_single and n==keep_single) or (end_other and n==opp): continue
+                gone.add(k); log['roof_caps_removed'].append(p)
 # E floating room in the cabin village
 VIL='Monument|67511|v7_clean/v7_village_clean.prefab'
-gone=set(k for k,p in zip(pidx,M['prefabs']) if p['category']==VIL and math.hypot(p['pos'][0]-502,p['pos'][2]-682)<15 and (p['pos'][1]>30 or base(p['id']).startswith('creeping_plants_tank')))
-log['removed_prefabs']=[p for k,p in zip(pidx,M['prefabs']) if k in gone]
+gone|=set(k for k,p in zip(pidx,M['prefabs']) if p['category']==VIL and math.hypot(p['pos'][0]-502,p['pos'][2]-682)<15 and (p['pos'][1]>30 or base(p['id']).startswith('creeping_plants_tank')))
+log['removed_prefabs']=[p for k,p in zip(pidx,M['prefabs']) if k in gone and p['category']==VIL]
 old2new={}; n_new=0
 for n_old,k in enumerate(pidx):
     if k not in gone: old2new[n_old]=n_new; n_new+=1

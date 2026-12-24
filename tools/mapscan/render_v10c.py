@@ -25,10 +25,11 @@ F=[p for p in V if base(p['id']).startswith(('foundation','floor')) and abs(p['p
 ax.scatter([p['pos'][0] for p in F],[p['pos'][1] for p in F],s=8,c='k',label='floors'); ax.legend(fontsize=8); ax.set_title("Raven's villa side cut (z 2148), height m",fontsize=9)
 B2=(-300,-225,-800,-725); area(axs[1,0],MA,TA,B2,['131983'],'South villa, BEFORE'); area(axs[1,1],MB,TB,B2,['131983'],'South villa, AFTER')
 ax=axs[1,2]
-for M,c,lab,dy in ((MA,'#c33','test_cliff_1 trims (before)',0),(MB,'#000','black trims (after)',0)):
-    P=[p for p in M['prefabs'] if 'Monument|130032' in p['category'] and base(p['id']) in('test_cliff_1.prefab','black_cube.prefab') and p['pos'][1]>14]
-    ax.scatter([p['pos'][0] for p in P],[p['pos'][1] for p in P],s=6,c=c,label=lab)
-ax.legend(fontsize=8); ax.set_title("Raven's villa trims, side view (x vs height)",fontsize=9)
+for M,c,lab,off,mk in ((MA,'#c33','roof end caps before',-0.25,'s'),(MB,'#2a2','roof end caps after',0.25,'s')):
+    P=[p for p in M['prefabs'] if 'Monument|130032' in p['category'] and 'end.' in base(p['id'])]
+    ax.scatter([p['pos'][2] for p in P],[(1 if p['pos'][0]>179 else 0)+off+(0.1 if 'left' in base(p['id']) else -0.1) for p in P],s=40,c=c,marker=mk,label=lab)
+ax.set_yticks([0,1]); ax.set_yticklabels(['west roof side','east roof side']); ax.set_xlabel('along the roof ridge (z)')
+ax.legend(fontsize=8); ax.set_title("Raven's villa roof end caps: before every slot had both caps",fontsize=9)
 B3=(440,560,630,740); area(axs[2,0],MA,TA,B3,['v7_village'],'Cabin village, BEFORE (red = pieces)'); area(axs[2,1],MB,TB,B3,['v7_village'],'Cabin village, AFTER')
 ax=axs[2,2]
 for M,c,lab in ((MA,'#c33','before'),(MB,'#2a2','after')):

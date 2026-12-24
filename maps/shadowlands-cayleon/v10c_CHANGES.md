@@ -9,7 +9,9 @@ Pictures: `v10c_before_after.png` (top-down ground plus side cuts).
 2. **Ground under both villas:** raised, never lowered, to 0.3 m under the ground-storey floors, with a 6 m smooth edge. Raven's pool box is left alone. Floors with a gap over 1 m: Raven's villa 47 -> 6, south villa 50 -> 1. No other piece is buried by it. GUESS: the villa pack's own terrain file isn't available.
 3. **Villa pool plants:** 2 per copy moved up onto the pool floor (they were 3 to 5 m underground).
 4. **Beach club:** ground lowered by up to 0.67 m in 42 small spots where it touched the club floor.
-5. **Cabin village (WheatleyMF Small Village v1.4):** removed the room floating about 30 m up at (502, 44, 682), which had nothing under it (also floating in v12l). That's 134 pieces and 7 RustEdit entities. The monument records were renumbered to match.
+5. **Raven's villa roof end caps (both copies):** every roof slot carried both end-cap models, so caps showed in the middle of the roof too. That's a likely cause of the "square" roof ends. I kept caps only at the two ends of each roof side, which removes 10 per villa. The end that already had a single cap keeps it, and the far end gets the opposite cap. A reasoned GUESS.
+6. **One floating cliff rock** at (81, 14, -1348) moved down to its type's usual depth. I sorted all 1,609 cliff rocks against their own type's usual depth and the highest ground within 8 m. Only this one was clearly floating; the rest sit on slopes and edges as normal.
+7. **Cabin village (WheatleyMF Small Village v1.4):** removed the room floating about 30 m up at (502, 44, 682), which had nothing under it (also floating in v12l). That's 134 pieces and 7 RustEdit entities. The monument records were renumbered to match.
 
 Raven's villa position and floor height: unchanged.
 
@@ -19,7 +21,7 @@ Raven's villa position and floor height: unchanged.
 - **386 unnamed pieces every ~30 m along 10 roads:** kept (no name for them).
 - **Beach club:** it's 22 m and 10 pieces short of Codefling's Beach Club v1.0.0 (Katalaner). It needs the original pack to fix properly.
 - **Helheim village:** 4,996 of 4,997 pieces; its 523 mirrored pieces come with the pack.
-- **214 cliff rocks whose base point sits 2.5 to 16 m above ground:** not touched; whether they look like they're floating is unproven.
+- **Other cliff rocks:** left alone. The earlier count of 214 compared them with the ground right under their centre; checked properly, they sit on slopes and edges.
 - **Roads and rail:** all nodes are on the ground and inside the map. 14 side roads end with no monument within 120 m (normal for Rust, left as is). River 1 runs up to 15.7 m under the ground near (101, -1403); not changed.
 
 Switching the live server to this file starts a fresh save (wipe). That is Nick's call.

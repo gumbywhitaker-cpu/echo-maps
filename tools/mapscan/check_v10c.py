@@ -18,7 +18,10 @@ for c in ca:
         d=[(p,q) for p,q in zip(pa,pb) if p!=q]
         if d: ch.update((c.split('|')[-1][:24],base(p['id']),base(q['id'])) for p,q in d)
         else: same.append(c)
-print('prefabs edited in place:',dict(ch))
+    else:
+        ia=collections.Counter(base(p['id']) for p in pa); ib=collections.Counter(base(p['id']) for p in pb)
+        ch.update({(c.split('|')[-1][:24],'removed',k):v for k,v in (ia-ib).items()}); ch.update({(c.split('|')[-1][:24],'added',k):v for k,v in (ib-ia).items()})
+print('prefab changes:',dict(ch))
 print('Outpost overlay identical:',bycat(MA,[c for c in ca if 'Outpost' in c][0])==bycat(MB,[c for c in cb if 'Outpost' in c][0]))
 def ents(r):
     for g,w,x in rmap.fields(r):
