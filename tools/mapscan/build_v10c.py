@@ -3,7 +3,7 @@
     (test_cliff_1 read as ~24 m wide x 15 m tall with a centred pivot, from the villa's own window frames;
     thickness 0.05 m). Size and colour are a GUESS.
  B. Villa ground: terrain raised, never lowered, to 0.3 m under the lowest foundation/floor over each spot,
-    with a 6 m smooth edge; the pool box in Raven's villa is left alone. A GUESS: the pack's terrain file is missing.
+    with a 10 m smooth edge; the pool box in Raven's villa is left alone. A GUESS: the pack's terrain file is missing.
  C. Villa pool plants are set onto the pool floor.
  D. Beach club: ground lowered where it pokes through the club's floor.
  F. Cliff rocks: a rock is moved down to sit at its type's usual depth only when it is over 6 m higher than that
@@ -23,7 +23,7 @@ base=lambda i: NAMES.get(i,'').rsplit('/',1)[-1]
 TEST_CLIFF,BLACK_CUBE=2397519126,504351302; PLANTS={1754472703,1972776055}
 FX,FY,THICK=24.0,15.0,0.05
 VILLAS=['Monument|130032|v10_villa_clean.asset','Monument|131983|v10_villa_clean.asset']
-POOL=(VILLAS[0],189.4,196.1,2139.1,2146.0)
+POOL=None  # pool boxes are found per villa from its four wall_300x300 pool walls
 CLUB='Monument|133934|BeachClub_v10.asset'
 def wv(v):
     o=bytearray()
@@ -52,14 +52,15 @@ for k,p in zip(pidx,M['prefabs']):
     if p['category'] in VILLAS and p['id']==TEST_CLIFF:
         q=dict(p,id=BLACK_CUBE,scale=(p['scale'][0]*FX,p['scale'][1]*FY,THICK)); newp[k]=q; log['trims'].append({'old':p,'new':q})
 # B
-def footprint_raise(cat,skip_box=None,rad=1.6,clear=0.3,edge=6.0):
+FPALL=np.zeros((4097,4097),bool)
+def footprint_raise(cat,skip_box=None,rad=1.6,clear=0.3,edge=10.0):
     P=[p for p in M['prefabs'] if p['category']==cat and base(p['id']).startswith(('foundation','floor.'))]
     lo=min(p['pos'][1] for p in P); P=[p for p in P if p['pos'][1]<=lo+1.6]
     tgt=np.full(T.shape,np.nan)
     for p in P:
         x,y,z=p['pos']; j0,j1=int(gi(x-rad)),int(gi(x+rad))+1; i0,i1=int(gi(z-rad)),int(gi(z+rad))+1
         sub=tgt[i0:i1+1,j0:j1+1]; m=(X[i0:i1+1,j0:j1+1]-x)**2+(Z[i0:i1+1,j0:j1+1]-z)**2<=rad*rad
-        sub[m]=np.fmin(sub[m],y-clear)
+        sub[m]=lo-clear   # one level pad at the lowest floor, so there are no pits between floor levels
     fp=~np.isnan(tgt)
     if skip_box:
         _,x0,x1,z0,z1=skip_box; box=(X>=x0)&(X<=x1)&(Z>=z0)&(Z<=z1); fp&=~box
@@ -67,10 +68,40 @@ def footprint_raise(cat,skip_box=None,rad=1.6,clear=0.3,edge=6.0):
     near=tgt[ii,jj]; w=np.clip(1-dist/edge,0,1); w=w*w*(3-2*w)
     lift=np.where(np.isnan(near),0,np.maximum(0,near-T0))*w
     if skip_box: lift[box]=0
-    before=(T0[fp]<tgt[fp]-0.01).sum()
+    before=(T0[fp]<tgt[fp]-0.01).sum(); FPALL[fp]=True
     np.maximum(T,T0+lift,out=T)
     log['terrain'].append({'what':'raise under '+cat,'cells_raised':int((lift>0.01).sum()),'gap_cells_before':int(before),'max_raise_m':round(float(lift.max()),2)})
-for v in VILLAS: footprint_raise(v,POOL if v==POOL[0] else None)
+def poolbox(v):
+    W=[p['pos'] for p in M['prefabs'] if p['category']==v and base(p['id'])=='wall_300x300.prefab']
+    lo=min(w[1] for w in W); W=[w for w in W if w[1]<lo+0.2]
+    return (v,min(w[0] for w in W)-0.6,max(w[0] for w in W)+0.6,min(w[2] for w in W)-0.6,max(w[2] for w in W)+0.6)
+POOLS={v:poolbox(v) for v in VILLAS}; log['pool_boxes']=POOLS
+for v in VILLAS: footprint_raise(v,POOLS[v])
+# B2 smooth the fill so it has no sheer steps, then keep every walkable villa piece clear of the ground
+d=T-T0; ds=ndimage.gaussian_filter(d,2.5); out=~ndimage.binary_dilation(FPALL,iterations=1)
+T[:]=T0+np.where((d>0)&out,np.maximum(ds,0),d)
+# no sheer edges outside the walls: raised ground may not stand more than 40 degrees above its lowest neighbour
+win=np.nonzero(np.abs(T-T0)>0.01); i0,i1,j0,j1=win[0].min()-15,win[0].max()+16,win[1].min()-15,win[1].max()+16
+for lo_i,hi_i,lo_j,hi_j in [(i0,i1,j0,j1)]:
+    pass
+for region in ndimage.find_objects(ndimage.label(ndimage.binary_dilation(np.abs(T-T0)>0.01,iterations=12))[0]):
+    sl=region; t=T[sl]; t0=T0[sl]; o=out[sl]; lim=math.tan(math.radians(40))*cell
+    for _ in range(60):
+        p=np.pad(t,1,mode='edge'); nmin=np.minimum.reduce([p[:-2,1:-1],p[2:,1:-1],p[1:-1,:-2],p[1:-1,2:]])
+        new=np.where(o&(t>t0),np.maximum(t0,np.minimum(t,nmin+lim)),t)
+        if np.allclose(new,t): break
+        t=new
+    T[sl]=t
+WALK=('foundation','floor','steps','stair','ramp','cabin_floor')
+capped=0
+for v in VILLAS:
+    for p in M['prefabs']:
+        if p['category']!=v or not any(w in base(p['id']) for w in WALK): continue
+        x,y,z=p['pos']; r=1.7; i0,i1=int(gi(z-r)),int(gi(z+r))+1; j0,j1=int(gi(x-r)),int(gi(x+r))+1
+        sub=T[i0:i1+1,j0:j1+1]; m=sub>y-0.3; capped+=int(m.sum()); sub[m]=y-0.3
+    if True:
+        _,x0,x1,z0,z1=POOLS[v]; box=(X>=x0-0.5)&(X<=x1+0.5)&(Z>=z0-0.5)&(Z<=z1+0.5); T[box]=np.minimum(T[box],T0[box])
+log['terrain'].append({'what':'smoothed fill, then kept walkable villa pieces 0.3 m clear','cells_capped':capped})
 # C
 th=lambda x,z:T[int(round(gi(z))),int(round(gi(x)))]
 for k,p in zip(pidx,M['prefabs']):

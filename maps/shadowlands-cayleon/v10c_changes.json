@@ -9067,7 +9067,7 @@
     "id": 1972776055,
     "pos": [
      181.64306640625,
-     12.473832723834837,
+     11.616868094976542,
      2139.801025390625
     ],
     "rot": [
@@ -9147,7 +9147,7 @@
     "id": 1972776055,
     "pos": [
      -271.198974609375,
-     12.716944640927602,
+     11.88280909079069,
      -762.64306640625
     ],
     "rot": [
@@ -9206,21 +9206,41 @@
  "terrain": [
   {
    "what": "raise under Monument|130032|v10_villa_clean.asset",
-   "cells_raised": 703,
-   "gap_cells_before": 228,
-   "max_raise_m": 4.28
+   "cells_raised": 1055,
+   "gap_cells_before": 233,
+   "max_raise_m": 3.89
   },
   {
    "what": "raise under Monument|131983|v10_villa_clean.asset",
-   "cells_raised": 731,
-   "gap_cells_before": 251,
-   "max_raise_m": 2.72
+   "cells_raised": 1067,
+   "gap_cells_before": 235,
+   "max_raise_m": 2.06
+  },
+  {
+   "what": "smoothed fill, then kept walkable villa pieces 0.3 m clear",
+   "cells_capped": 0
   },
   {
    "what": "lower under beach club floor",
    "cells_lowered": 42
   }
  ],
+ "pool_boxes": {
+  "Monument|130032|v10_villa_clean.asset": [
+   "Monument|130032|v10_villa_clean.asset",
+   189.480078125,
+   196.0154052734375,
+   2139.231787109375,
+   2145.988671875
+  ],
+  "Monument|131983|v10_villa_clean.asset": [
+   "Monument|131983|v10_villa_clean.asset",
+   -271.768212890625,
+   -265.011328125,
+   -777.0154052734375,
+   -770.480078125
+  ]
+ },
  "cliffs": [
   {
    "old": {

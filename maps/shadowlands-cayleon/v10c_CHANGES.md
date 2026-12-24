@@ -2,11 +2,11 @@
 
 Built from Cayleon_Shadowlands_v10.map (live since the 23 Dec wipe) by `tools/mapscan/build_v10c.py`.
 Before/after check: `v10c_check.txt` (made by `check_v10c.py`). Every change is listed in `v10c_changes.json`, so any of it can be undone.
-Pictures: `v10c_before_after.png` (top-down ground plus side cuts).
+Pictures: `raven_villa_3d_before_after.png` (plain 3D view of Raven's villa) and `v10c_before_after.png` (top-down ground plus side cuts).
 
 ## Changed
 1. **Raven's villa roof and window trims (both villa copies):** 113 per copy were slivers of Rust's developer test cliff (test_cliff_1) squashed flat. These are the likely "white squares". Each one is now a thin black_cube in the same spot and at the same angle. The size is estimated from the villa's own window frames (test cliff read as about 24 m x 15 m). GUESS on size and colour.
-2. **Ground under both villas:** raised, never lowered, to 0.3 m under the ground-storey floors, with a 6 m smooth edge. Raven's pool box is left alone. Floors with a gap over 1 m: Raven's villa 47 -> 6, south villa 50 -> 1. No other piece is buried by it. GUESS: the villa pack's own terrain file isn't available.
+2. **Ground under both villas:** a single level pad, 0.3 m under each villa's lowest floor, with a smooth edge up to 10 m wide that never stands steeper than 40 degrees above the ground beside it. Inside each pool's four walls the ground stays as it was. Checked against all 206 floors, foundations, steps and stairs in each villa: none has ground above its surface. The only pieces touching the new ground are the four pool walls, on their outside faces. The terrace floors 1.5 m up still stand on their foundations above the pad. GUESS: the villa pack's own terrain file isn't available.
 3. **Villa pool plants:** 2 per copy moved up onto the pool floor (they were 3 to 5 m underground).
 4. **Beach club:** ground lowered by up to 0.67 m in 42 small spots where it touched the club floor.
 5. **Raven's villa roof end caps (both copies):** every roof slot carried both end-cap models, so caps showed in the middle of the roof too. That's a likely cause of the "square" roof ends. I kept caps only at the two ends of each roof side, which removes 10 per villa. The end that already had a single cap keeps it, and the far end gets the opposite cap. A reasoned GUESS.
