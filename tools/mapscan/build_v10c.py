@@ -11,6 +11,8 @@
  G. Villa roof end caps: every roof slot carried BOTH end-cap models, so caps showed in the middle of the roof
     (likely the "square" roof ends). Caps are kept only at the two ends of each roof side: the end that already had
     a single cap keeps it, the far end keeps the opposite cap, middle slots lose both. A reasoned GUESS.
+ H. Beach club: the 10 pieces of Katalaner's Beach Club v1.0.0 that the map's copy left out (3 palms, 4 grass decals,
+    a hay stack, 2 junk piles) are put back at the pack's own spots, set on the ground. Needs the pack file as 3rd argument.
  E. Cabin village: the room left floating ~30 m up at (502, 44, 682) is removed (134 pieces, the 2 plant
     pieces under it and its 7 RustEdit entities); the monument records are renumbered to match.
 Everything else (Outpost overlay, all other prefabs, RustEdit entities, paths, other layers) is byte-identical."""
@@ -18,6 +20,7 @@ import sys,os,json,math,struct,time,numpy as np
 from scipy import ndimage
 HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE); import rmap
 SRC,DST=sys.argv[1:3]
+PACK=sys.argv[3] if len(sys.argv)>3 else None   # Katalaner Beach Club v1.0.0 .prefab (not in the repo: its licence forbids redistribution)
 NAMES={int(k):v for k,v in json.load(open(os.path.join(HERE,'allnames.json'))).items()}
 base=lambda i: NAMES.get(i,'').rsplit('/',1)[-1]
 TEST_CLIFF,BLACK_CUBE=2397519126,504351302; PLANTS={1754472703,1972776055}
@@ -188,12 +191,72 @@ for r in J:
     r['Prefabs']=[old2new[i] for i in r['Prefabs'] if i in old2new]
     r['Entities']=[u for u in r.get('Entities',[]) if u not in goneE]
 top[midx['monumentrecords']]=(2,2,fld(1,b'monumentrecords')+fld(2,json.dumps(J,separators=(',',':')).encode()))
+# H beach club pieces from the pack (pieces the map holds as RustEdit entities count as present)
+CLUB_ADD=[]; CLUB_ENT_ADD=[]
+if PACK:
+    from collections import Counter
+    PP=rmap.parse(rmap.lz4net_decode(open(PACK,'rb').read(),4))['prefabs']
+    CB=[p for p in M['prefabs'] if p['category']==CLUB]
+    ca=Counter(p['id'] for p in PP); cb=Counter(p['id'] for p in CB)
+    uu=[i for i in ca if ca[i]==1 and cb.get(i)==1]
+    PA=[next(p for p in PP if p['id']==i) for i in uu]; PB=[next(p for p in CB if p['id']==i) for i in uu]
+    a2=np.array([[p['pos'][0],p['pos'][2]] for p in PA]); b2=np.array([[p['pos'][0],p['pos'][2]] for p in PB])
+    pma,pmb=a2.mean(0),b2.mean(0); U_,S_,Vt_=np.linalg.svd((a2-pma).T@(b2-pmb)); RR=(U_@Vt_).T
+    assert np.linalg.det(RR)>0 and np.abs((a2-pma)@RR.T+pmb-b2).max()<0.01
+    dyaw=float(np.median([(q['rot'][1]-p['rot'][1])%360 for p,q in zip(PA,PB)]))
+    rk_=midx['rustedit']; EN=None
+    for g,_,x in rmap.fields(top[rk_][2]):
+        if g==2:
+            for h,_,y in rmap.fields(bytes(x)):
+                if h==4:
+                    f={k:bytes(v) for k,_,v in rmap.fields(bytes(y))}
+                    if f.get(1)==b'entities': EN=json.loads(f[2])
+    CE=[e for e in EN if e['Category']==CLUB]
+    for p in PP:
+        xz=(np.array([p['pos'][0],p['pos'][2]])-pma)@RR.T+pmb; x,z=float(xz[0]),float(xz[1])
+        if any(q['id']==p['id'] and math.hypot(q['pos'][0]-x,q['pos'][2]-z)<0.3 for q in CB): continue
+        if any(math.hypot(e['Position']['x']-x,e['Position']['z']-z)<0.5 for e in CE): continue
+        y=float(T[int(round(gi(z))),int(round(gi(x)))]); rot=(p['rot'][0],(p['rot'][1]+dyaw)%360,p['rot'][2])
+        want=p['pos'][1]+float(np.median([q_['pos'][1]-p_['pos'][1] for p_,q_ in zip(PA,PB)]))
+        if abs(y-want)>2.5:   # the map's ground here is not what the pack expects (e.g. sea where the pack has beach)
+            log.setdefault('club_skipped',[]).append({'id':p['id'],'pos':(x,y,z),'pack_height':want}); continue
+        q={'category':CLUB,'id':p['id'],'pos':(x,y,z),'rot':rot,'scale':p['scale']}
+        if base(p['id']).endswith('_entity.prefab'): CLUB_ENT_ADD.append(q)
+        else: CLUB_ADD.append(q)
+    log['club_added_prefabs']=CLUB_ADD; log['club_added_entities']=CLUB_ENT_ADD
+    tmpl=next(e for e in CE if base(e['PrefabID']).endswith('_entity.prefab'))
+    uid=max(e['UniqueId'] for e in EN)+1; sib=max(e.get('SiblingIndex',0) for e in EN)+1; new_uids=[]
+    for q in CLUB_ENT_ADD:
+        e=json.loads(json.dumps(tmpl)); e.update({'PrefabID':q['id'],'UniqueId':uid,'SiblingIndex':sib,
+            'Position':dict(zip('xyz',q['pos'])),'Rotation':dict(zip('xyz',q['rot'])),'Scale':dict(zip('xyz',q['scale']))})
+        EN.append(e); new_uids.append(uid); uid+=1; sib+=1
+    # rewrite the RustEdit entity list
+    rv=top[rk_][2]; outer=bytearray()
+    for g,w_,x in rmap.fields(rv):
+        if g==2:
+            inner=bytearray()
+            for h,ww,y in rmap.fields(bytes(x)):
+                if ww==2 and h==4 and dict((k,bytes(v)) for k,_,v in rmap.fields(bytes(y))).get(1)==b'entities':
+                    y=fld(1,b'entities')+fld(2,json.dumps(EN,separators=(',',':')).encode())
+                inner+=fld(h,bytes(y)) if ww==2 else wv(h<<3)+wv(y)
+            outer+=fld(g,bytes(inner))
+        else: outer+=fld(g,bytes(x)) if w_==2 else wv(g<<3)+wv(x)
+    top[rk_]=(2,2,bytes(outer))
+    # monument record: new prefabs go at the end of the prefab list (the club is the last group)
+    for g,_,x in rmap.fields(top[midx['monumentrecords']][2]):
+        if g==2: J2=json.loads(bytes(x))
+    rec=next(r for r in J2 if ('|%d|'%r['Uid']) in CLUB)
+    assert max(rec['Prefabs'])==n_new-1, 'club is not the last group'
+    rec['Prefabs']+=list(range(n_new,n_new+len(CLUB_ADD))); rec['Entities']+=new_uids
+    top[midx['monumentrecords']]=(2,2,fld(1,b'monumentrecords')+fld(2,json.dumps(J2,separators=(',',':')).encode()))
 # write layers: apply same change to terrain and height
 delta=T-T0
 def enc(H): return np.clip(np.round((H+500)/1000*32766),0,65535).astype('<u2').tobytes()
 for name in('terrain','height'):
     H=LAY[name]+delta; top[midx[name]]=(2,2,fld(1,name.encode())+fld(2,enc(H)))
 for k,q in newp.items(): top[k]=(3,2,enc_prefab(q))
+lastp=max(k for k,t in enumerate(top) if t[0]==3)
+top=top[:lastp+1]+[(3,2,enc_prefab(q)) for q in CLUB_ADD]+top[lastp+1:]   # indices of 'gone' are all before lastp+1
 top=[t for k,t in enumerate(top) if k not in gone]
 body=bytearray()
 for f,wt,v in top:

@@ -4,14 +4,15 @@ HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE); import
 A,B,OUT=sys.argv[1:4]
 NAMES={int(k):v for k,v in json.load(open(os.path.join(HERE,'allnames.json'))).items()}
 base=lambda i: NAMES.get(i,'').rsplit('/',1)[-1]
-CAT='Monument|130032|v10_villa_clean.asset'
+CAT=os.environ.get('CAT','Monument|130032|v10_villa_clean.asset')
 def load(f):
     _,_,d=rmap.load(f); M=rmap.parse(d); m={x['name']:bytes(x['data']) for x in M['maps']}
     return M,np.frombuffer(m['terrain'],'<u2').reshape(4097,4097).astype(float)/32766*1000-500
 gi=lambda v:(v+2500)/5000*4096
 def colour(n):
     if n.startswith('roof'): return ('#7a4a2a',60) if 'end' not in n else ('#ffffff',90)
-    if n.startswith(('wall','cabin_wall')): return ('#c9b28a',40)
+    if n.startswith(('wall','cabin_wall','wooden_')): return ('#c9b28a',40)
+    if 'palm' in n or 'junk' in n or 'cracks' in n: return ('#2e8b2e',60)
     if n.startswith(('floor','foundation')): return ('#8f8f8f',40)
     if 'glass' in n: return ('#7fb7e6',30)
     if n=='test_cliff_1.prefab': return ('#ffffff',70)
@@ -19,7 +20,7 @@ def colour(n):
     if n.startswith('pillar'): return ('#6b4a30',6)
     return None
 def draw(ax,M,T,title,elev,azim):
-    x0,x1,z0,z1=162,206,2134,2162
+    x0,x1,z0,z1=[float(v) for v in os.environ.get('BOX','162,206,2134,2162').split(',')]
     xs=np.arange(x0,x1,1.0); zs=np.arange(z0,z1,1.0); X,Z=np.meshgrid(xs,zs)
     H=np.array([[T[int(round(gi(z))),int(round(gi(x)))] for x in xs] for z in zs])
     ax.plot_surface(X,Z,H,color='#9bb36b',alpha=0.35,linewidth=0,shade=True)
@@ -33,6 +34,6 @@ MA,TA=load(A); MB,TB=load(B)
 fig=plt.figure(figsize=(16,12))
 for k,(M,T,lab) in enumerate(((MA,TA,'BEFORE (live map)'),(MB,TB,'AFTER (test map v10c)'))):
     for r,(e,a) in enumerate(((22,-60),(14,30))):
-        ax=fig.add_subplot(2,2,1+k+2*r,projection='3d'); draw(ax,M,T,"Raven's villa, "+lab+(' - from the south-west' if r==0 else ' - from the south-east'),e,a)
-fig.text(0.5,0.02,'brown = roof   white with grey edge = test-cliff trims and roof end caps   black = new trims   grey = floors   tan = walls   blue = glass   green = ground',ha='center',fontsize=11)
+        ax=fig.add_subplot(2,2,1+k+2*r,projection='3d'); draw(ax,M,T,os.environ.get('LABEL',"Raven's villa")+', '+lab+(' - from the south-west' if r==0 else ' - from the south-east'),e,a)
+fig.text(0.5,0.02,'brown = roof   white with grey edge = test-cliff trims and roof end caps   black = new trims   grey = floors   tan = walls   blue = glass   dark green = palms and ground bits   pale green = ground',ha='center',fontsize=11)
 plt.tight_layout(rect=(0,0.04,1,1)); plt.savefig(OUT,dpi=85)
